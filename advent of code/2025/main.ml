@@ -17,8 +17,7 @@
  * while it is enabled.  That mismatch is expected; [ocaml main.ml] is the
  * intended execution environment.
  *)
-#use "debug.ml"
-
+(* #use "debug.ml" *)
 #load "str.cma"
 
 module Utils = struct
@@ -31,6 +30,164 @@ module Utils = struct
     if actual <> expected
     then failwith (Printf.sprintf "expected %d, got %d" expected actual)
   ;;
+end
+
+module Eight = struct
+  let example =
+    {| 
+      162,817,812
+      57,618,57
+      906,360,560
+      592,479,940
+      352,342,300
+      466,668,158
+      542,29,236
+      431,825,988
+      739,650,466
+      52,470,668
+      216,146,977
+      819,987,18
+      117,168,530
+      805,96,715
+      346,949,466
+      970,615,88
+      941,993,340
+      862,61,35
+      984,92,344
+      425,690,689
+    |}
+  ;;
+
+  module Point3d = struct
+    module T = struct
+      type t = int * int * int
+
+      let compare = compare
+    end
+
+    include T
+
+    let to_string (x1, y1, z1) = Printf.sprintf "(%d, %d, %d)" x1 y1 z1
+
+    let distance ((x1, y1, z1) : t) ((x2, y2, z2) : t) =
+      let open Float in
+      let xDiff = abs (of_int x1 -. of_int x2) in
+      let yDiff = abs (of_int y1 -. of_int y2) in
+      let zDiff = abs (of_int z1 -. of_int z2) in
+      sqrt ((xDiff ** 2.) +. (yDiff ** 2.) +. (zDiff ** 2.))
+    ;;
+
+    module Set = Set.Make (T)
+  end
+
+  (* fn composition *)
+  let ( >> ) f g x = g (f x)
+  let real = lazy (Utils.read_input 8)
+
+  let parse input : Point3d.t list =
+    input
+    |> String.trim
+    |> String.split_on_char '\n'
+    |> List.map String.trim
+    |> List.map (fun line ->
+      let[@warning "-8"] [ x; y; z ] =
+        line |> String.split_on_char ',' |> List.map int_of_string
+      in
+      x, y, z)
+  ;;
+
+  (* Make non-duplicated pairs. [1,2,3] -> [(1,2); (1,3); (2,3)] *)
+  let rec make_pairs = function
+    | [] -> []
+    | x :: xs ->
+      let pairs_with_x = List.map (fun y -> x, y) xs in
+      pairs_with_x @ make_pairs xs
+  ;;
+
+  let part1 () =
+    let go input connect_count =
+      let junction_boxes = parse input in
+      let all_pairs = make_pairs junction_boxes in
+      let sorted_by_distance =
+        List.sort
+          (fun (a1, a2) (b1, b2) ->
+            let dist_a = Point3d.distance a1 a2 in
+            let dist_b = Point3d.distance b1 b2 in
+            compare dist_a dist_b)
+          all_pairs
+      in
+      let connected_junction_boxes =
+        let init_circuits = List.map Point3d.Set.singleton junction_boxes in
+        let first_n =
+          sorted_by_distance |> List.to_seq |> Seq.take connect_count |> List.of_seq
+        in
+        List.fold_left
+          (fun acc (box1, box2) ->
+            let circuit1 = List.find (Point3d.Set.mem box1) acc in
+            let circuit2 = List.find (Point3d.Set.mem box2) acc in
+            if circuit1 = circuit2
+            then acc
+            else (
+              let removed =
+                List.filter (fun set -> set <> circuit1 && set <> circuit2) acc
+              in
+              let unioned = Point3d.Set.union circuit1 circuit2 in
+              unioned :: removed))
+          init_circuits
+          first_n
+      in
+      let sorted_circuits =
+        connected_junction_boxes
+        |> List.sort (fun a b ->
+          -compare (Point3d.Set.cardinal a) (Point3d.Set.cardinal b))
+      in
+      sorted_circuits
+      |> List.to_seq
+      |> Seq.take 3
+      |> Seq.fold_left (fun acc circuit -> Point3d.Set.cardinal circuit * acc) 1
+    in
+    let example_result = go example 10 in
+    Utils.assert_int 40 example_result;
+    let real_result = go (Lazy.force real) 1000 in
+    Printf.printf "Day 8 part 1: %d\n" real_result
+  ;;
+
+  let part2 () =
+    let go input =
+      let junction_boxes = parse input in
+      let all_pairs = make_pairs junction_boxes in
+      let sorted_by_distance =
+        List.sort
+          (fun (a1, a2) (b1, b2) ->
+            let dist_a = Point3d.distance a1 a2 in
+            let dist_b = Point3d.distance b1 b2 in
+            compare dist_a dist_b)
+          all_pairs
+      in
+      let circuits = ref (List.map Point3d.Set.singleton junction_boxes) in
+      let connect_order = ref sorted_by_distance in
+      let last_connected = ref None in
+      while List.length !circuits > 1 do
+        let box1, box2 = List.hd !connect_order in
+        connect_order := List.tl !connect_order;
+        let circuit1 = List.find (Point3d.Set.mem box1) !circuits in
+        let circuit2 = List.find (Point3d.Set.mem box2) !circuits in
+        if circuit1 <> circuit2
+        then (
+          last_connected := Some (box1, box2);
+          let removed =
+            List.filter (fun set -> set <> circuit1 && set <> circuit2) !circuits
+          in
+          let unioned = Point3d.Set.union circuit1 circuit2 in
+          circuits := unioned :: removed)
+      done;
+      !last_connected |> Option.get |> fun ((x1, _, _), (x2, _, _)) -> x1 * x2
+    in
+    let example_result = go example in
+    Utils.assert_int 25272 example_result
+  ;;
+  (* let real_result = go (Lazy.force real) in *)
+  (* Printf.printf "Day 8 part 2: %d\n" real_result *)
 end
 
 module Seven = struct
@@ -478,7 +635,6 @@ module Three = struct
     let go input =
       let banks = parse input in
       let max_joltages = banks |> List.map (max_joltage ~count:2) in
-      (* print_endline (Debug.to_string (__POS_OF__ max_joltages)); *)
       let sum = max_joltages |> List.fold_left ( + ) 0 in
       sum
     in
@@ -492,7 +648,6 @@ module Three = struct
     let go input =
       let banks = parse input in
       let max_joltages = banks |> List.map (max_joltage ~count:12) in
-      (* print_endline (Debug.to_string (__POS_OF__ max_joltages)); *)
       let sum = max_joltages |> List.fold_left ( + ) 0 in
       sum
     in
@@ -662,4 +817,4 @@ L82
   ;;
 end
 
-let () = Seven.part2 ()
+let () = Eight.part2 ()
