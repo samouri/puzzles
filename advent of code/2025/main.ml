@@ -41,6 +41,70 @@ module Utils = struct
   ;;
 end
 
+module Nine = struct
+  let example = {|
+7,1
+11,1
+11,7
+9,7
+9,5
+2,5
+2,3
+7,3
+  |}
+
+  let real = lazy (Utils.read_input 9)
+
+  let parse input =
+    input
+    |> String.trim
+    |> String.split_on_char '\n'
+    |> List.map (fun line ->
+      let[@warning "-8"] [ x; y ] = String.split_on_char ',' line in
+      int_of_string x, int_of_string y)
+  ;;
+
+  let area w h = w * h
+  let area_of_points (x1, y1) (x2, y2) = (abs (x1 - x2) + 1) * (abs (y1 - y2) + 1)
+
+  (* Make non-duplicated pairs. [1,2,3] -> [(1,2); (1,3); (2,3)] *)
+  let rec make_pairs = function
+    | [] -> []
+    | x :: xs ->
+      let pairs_with_x = List.map (fun y -> x, y) xs in
+      pairs_with_x @ make_pairs xs
+  ;;
+
+  let part1 () =
+    let go input =
+      let tiles = parse input in
+      let pairs = make_pairs tiles in
+      let sorted_by_area =
+        List.sort
+          (fun (a1, a2) (b1, b2) ->
+            let area_a = area_of_points a1 a2 in
+            let area_b = area_of_points b1 b2 in
+            -compare area_a area_b)
+          pairs
+      in
+      let[@warning "-8"] tile1, tile2 = List.hd sorted_by_area in
+      area_of_points tile1 tile2
+    in
+    let example_result = go example in
+    Utils.assert_int 50 example_result;
+    let real_result = go (Lazy.force real) in
+    Printf.printf "Day 9 part 1: %d\n" real_result
+  ;;
+
+  let part2 () =
+    let go _input = 0 in
+    let example_result = go example in
+    Utils.assert_int 0 example_result;
+    let real_result = go (Lazy.force real) in
+    Printf.printf "Day 9 part 2: %d\n" real_result
+  ;;
+end
+
 module Eight = struct
   let example =
     {| 
@@ -201,7 +265,6 @@ module Eight = struct
 
   let part2 () =
     let go input =
-      let start = Sys.time () in
       let junction_boxes = parse input in
       let unconnected_count = ref (List.length junction_boxes) in
       let all_pairs =
@@ -861,4 +924,4 @@ L82
   ;;
 end
 
-let () = Eight.part2 ()
+let () = Nine.part1 ()
