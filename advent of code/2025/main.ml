@@ -21,6 +21,15 @@
 #load "str.cma"
 
 module Utils = struct
+  let start = Sys.time ()
+
+  let log msg =
+    let now = Sys.time () in
+    let diff = now -. start in
+    Printf.printf "%s in %fms" msg diff;
+    print_endline ""
+  ;;
+
   let read_input day =
     let path = Printf.sprintf "./inputs/input_%d.txt" day in
     In_channel.with_open_bin path In_channel.input_all
@@ -71,13 +80,14 @@ module Eight = struct
 
     let distance ((x1, y1, z1) : t) ((x2, y2, z2) : t) =
       let open Float in
-      let xDiff = abs (of_int x1 -. of_int x2) in
-      let yDiff = abs (of_int y1 -. of_int y2) in
-      let zDiff = abs (of_int z1 -. of_int z2) in
+      let xDiff = of_int x1 -. of_int x2 in
+      let yDiff = of_int y1 -. of_int y2 in
+      let zDiff = of_int z1 -. of_int z2 in
       sqrt ((xDiff ** 2.) +. (yDiff ** 2.) +. (zDiff ** 2.))
     ;;
 
     module Set = Set.Make (T)
+    module Map = Map.Make (T)
   end
 
   (* fn composition *)
@@ -152,42 +162,76 @@ module Eight = struct
     Printf.printf "Day 8 part 1: %d\n" real_result
   ;;
 
+  module Union_find = struct
+    type t =
+      { parent : Point3d.t Point3d.Map.t
+      ; rank : int Point3d.Map.t
+      }
+
+    let empty = { parent = Point3d.Map.empty; rank = Point3d.Map.empty }
+
+    let rec find t p =
+      match Point3d.Map.find_opt p t.parent with
+      | None -> p
+      | Some p' -> find t p'
+    ;;
+
+    let rank t p = Point3d.Map.find_opt p t.rank |> Option.value ~default:0
+
+    let union t p1 p2 =
+      let root1 = find t p1 in
+      let root2 = find t p2 in
+      if root1 = root2
+      then t
+      else (
+        let rank1 = rank t root1 in
+        let rank2 = rank t root2 in
+        let new_parent, new_child, new_rank =
+          if rank1 > rank2
+          then root1, root2, rank1
+          else if rank2 > rank1
+          then root2, root1, rank2
+          else root1, root2, rank1 + 1
+        in
+        { parent = Point3d.Map.add new_child new_parent t.parent
+        ; rank = Point3d.Map.add new_parent new_rank t.rank
+        })
+    ;;
+  end
+
   let part2 () =
     let go input =
+      let start = Sys.time () in
       let junction_boxes = parse input in
-      let all_pairs = make_pairs junction_boxes in
-      let sorted_by_distance =
-        List.sort
-          (fun (a1, a2) (b1, b2) ->
-            let dist_a = Point3d.distance a1 a2 in
-            let dist_b = Point3d.distance b1 b2 in
-            compare dist_a dist_b)
-          all_pairs
+      let unconnected_count = ref (List.length junction_boxes) in
+      let all_pairs =
+        make_pairs junction_boxes
+        |> List.map (fun (p1, p2) -> p1, p2, Point3d.distance p1 p2)
       in
-      let circuits = ref (List.map Point3d.Set.singleton junction_boxes) in
+      let sorted_by_distance =
+        List.sort (fun (a1, a2, dist1) (b1, b2, dist2) -> compare dist1 dist2) all_pairs
+      in
+      let circuits = ref Union_find.empty in
       let connect_order = ref sorted_by_distance in
       let last_connected = ref None in
-      while List.length !circuits > 1 do
-        let box1, box2 = List.hd !connect_order in
+      while !unconnected_count > 1 do
+        let box1, box2, _ = List.hd !connect_order in
         connect_order := List.tl !connect_order;
-        let circuit1 = List.find (Point3d.Set.mem box1) !circuits in
-        let circuit2 = List.find (Point3d.Set.mem box2) !circuits in
+        let circuit1 = Union_find.find !circuits box1 in
+        let circuit2 = Union_find.find !circuits box2 in
         if circuit1 <> circuit2
         then (
           last_connected := Some (box1, box2);
-          let removed =
-            List.filter (fun set -> set <> circuit1 && set <> circuit2) !circuits
-          in
-          let unioned = Point3d.Set.union circuit1 circuit2 in
-          circuits := unioned :: removed)
+          decr unconnected_count;
+          circuits := Union_find.union !circuits box1 box2)
       done;
       !last_connected |> Option.get |> fun ((x1, _, _), (x2, _, _)) -> x1 * x2
     in
     let example_result = go example in
-    Utils.assert_int 25272 example_result
+    Utils.assert_int 25272 example_result;
+    let real_result = go (Lazy.force real) in
+    Printf.printf "Day 8 part 2: %d\n" real_result
   ;;
-  (* let real_result = go (Lazy.force real) in *)
-  (* Printf.printf "Day 8 part 2: %d\n" real_result *)
 end
 
 module Seven = struct
