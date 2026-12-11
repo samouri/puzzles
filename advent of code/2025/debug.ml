@@ -157,7 +157,7 @@ let replace_load_path dirs =
   Envaux.reset_cache ()
 
 let with_load_path dirs f =
-  let saved = Load_path.get () in
+  let saved = Load_path.get_visible () in
   Fun.protect
     ~finally:(fun () -> replace_load_path saved)
     (fun () ->
@@ -468,7 +468,7 @@ let loc_span (loc : Location.t) =
    untyped [Obj.t]: it could interpret the live memory using the wrong shape. *)
 let payload_type (e : Typedtree.expression) =
   match Types.get_desc e.exp_type with
-  | Types.Ttuple [_position_type; value_type] ->
+  | Types.Ttuple [_position_type; (_label, value_type)] ->
       value_type
   | _ ->
       dbg_fail
@@ -559,12 +559,12 @@ let structure_for_source reported_filename =
               reported_filename
       in
       let load_path =
-        cmt.Cmt_format.cmt_loadpath
+        cmt.Cmt_format.cmt_loadpath.Load_path.visible
         |> List.map (fun path ->
              if Filename.is_relative path
              then Filename.concat cmt.Cmt_format.cmt_builddir path
              else path)
-        |> List.map Load_path.Dir.create
+        |> List.map (Load_path.Dir.create ~hidden:false)
       in
       let source = { structure; load_path } in
       Hashtbl.add typed_structures reported_filename source;

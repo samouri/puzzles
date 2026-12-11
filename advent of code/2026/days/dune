@@ -1,0 +1,6 @@
+; ./aoc new N adds dayNN here.
+(executables
+ (names day01)
+ (libraries core common)
+ (preprocess
+  (pps ppx_jane)))

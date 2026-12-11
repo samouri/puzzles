@@ -1,0 +1,58 @@
+#!/usr/bin/env bash
+# AoC 2026 helper.
+#   ./aoc new N    create days/dayNN.ml from template.ml and fetch input N
+#   ./aoc get N    fetch input N into inputs/dayNN.txt (needs .cookie)
+#   ./aoc N        build and run days/dayNN.ml (dune)
+set -euo pipefail
+
+year=2026
+root=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)
+command -v opam >/dev/null && eval "$(opam env 2>/dev/null)"
+
+usage() { sed -n '2,5p' "$0" | sed 's/^# \{0,1\}//' >&2; exit 1; }
+
+check_day() {
+  # AoC is 12 days since 2025.
+  [[ ${1:-} =~ ^([1-9]|1[0-2])$ ]] || { echo "Day must be 1-12" >&2; exit 1; }
+}
+
+fetch() {
+  local day=$1 out
+  out=$(printf '%s/inputs/day%02d.txt' "$root" "$day")
+  [[ -e $out ]] && { echo "Input exists: ${out#$root/}"; return; }
+  local cookie_file="$root/.cookie"
+  [[ -s $cookie_file ]] || { echo "Missing $cookie_file (paste your AoC session cookie into it)" >&2; return 1; }
+  local session
+  session=$(<"$cookie_file"); session=${session#session=}
+  mkdir -p "$root/inputs"
+  curl --fail --silent --show-error --location \
+    --cookie "session=$session" \
+    --user-agent "${AOC_USER_AGENT:-personal Advent of Code input downloader}" \
+    "https://adventofcode.com/$year/day/$day/input" --output "$out"
+  echo "Downloaded ${out#$root/}"
+}
+
+case ${1:-} in
+  new)
+    check_day "${2:-}"
+    f=$(printf '%s/days/day%02d.ml' "$root" "$2")
+    if [[ -e $f ]]; then echo "Exists: ${f#$root/}"
+    else
+      sed "s/DAY/$2/g" "$root/template.ml" > "$f"
+      # Register every days/dayNN.ml as an executable in days/dune.
+      names=$(cd "$root/days" && ls day[0-9][0-9].ml | sed 's/\.ml$//' | xargs)
+      sed -i "s/^ (names[^)]*)$/ (names $names)/" "$root/days/dune"
+      echo "Created ${f#$root/}"
+    fi
+    fetch "$2" || true
+    ;;
+  get)
+    check_day "${2:-}"; fetch "$2" ;;
+  ''|-h|--help) usage ;;
+  *)
+    check_day "$1"
+    f=$(printf 'day%02d' "$1")
+    [[ -e $root/days/$f.ml ]] || { echo "No days/$f.ml — run: ./aoc new $1" >&2; exit 1; }
+    cd "$root" && exec dune exec --display=quiet "./days/$f.exe"
+    ;;
+esac

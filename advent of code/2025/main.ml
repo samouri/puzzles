@@ -17,7 +17,9 @@
  * while it is enabled.  That mismatch is expected; [ocaml main.ml] is the
  * intended execution environment.
  *)
-(* #use "debug.ml" *)
+#use "debug.ml"
+
+#directory "+str"
 #load "str.cma"
 
 module Utils = struct
