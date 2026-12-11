@@ -20,6 +20,7 @@
 #use "debug.ml"
 
 #directory "+str"
+
 #load "str.cma"
 
 module Utils = struct
@@ -44,7 +45,8 @@ module Utils = struct
 end
 
 module Nine = struct
-  let example = {|
+  let example =
+    {|
 7,1
 11,1
 11,7
@@ -54,6 +56,7 @@ module Nine = struct
 2,3
 7,3
   |}
+  ;;
 
   let real = lazy (Utils.read_input 9)
 
@@ -84,9 +87,9 @@ module Nine = struct
       let sorted_by_area =
         List.sort
           (fun (a1, a2) (b1, b2) ->
-            let area_a = area_of_points a1 a2 in
-            let area_b = area_of_points b1 b2 in
-            -compare area_a area_b)
+             let area_a = area_of_points a1 a2 in
+             let area_b = area_of_points b1 b2 in
+             -compare area_a area_b)
           pairs
       in
       let[@warning "-8"] tile1, tile2 = List.hd sorted_by_area in
@@ -98,10 +101,37 @@ module Nine = struct
     Printf.printf "Day 9 part 1: %d\n" real_result
   ;;
 
+  (* thinking out loud...we are drawing a polygon.
+
+     part 1 seems useful for part 2. now we need to filter out the incorrect ones,
+     but still pick the first one that complies with "inside polygon" check.
+
+       needs to:
+       a. be inside (point in polygon test)
+       b. collect all the edges of the polygon. no edge may pass through the interior of the rect, checked via intervals
+   *)
+
   let part2 () =
-    let go _input = 0 in
+    let go input =
+      let tiles = parse input in
+      let edges =
+        let rotated_1 = List.tl tiles @ [ List.hd tiles ] in
+        List.combine rotated_1 tiles
+      in
+      let pairs = make_pairs tiles in
+      let sorted_by_area =
+        List.sort
+          (fun (a1, a2) (b1, b2) ->
+             let area_a = area_of_points a1 a2 in
+             let area_b = area_of_points b1 b2 in
+             -compare area_a area_b)
+          pairs
+      in
+      let[@warning "-8"] tile1, tile2 = List.hd sorted_by_area in
+      area_of_points tile1 tile2
+    in
     let example_result = go example in
-    Utils.assert_int 0 example_result;
+    Utils.assert_int 24 example_result;
     let real_result = go (Lazy.force real) in
     Printf.printf "Day 9 part 2: %d\n" real_result
   ;;
@@ -187,9 +217,9 @@ module Eight = struct
       let sorted_by_distance =
         List.sort
           (fun (a1, a2) (b1, b2) ->
-            let dist_a = Point3d.distance a1 a2 in
-            let dist_b = Point3d.distance b1 b2 in
-            compare dist_a dist_b)
+             let dist_a = Point3d.distance a1 a2 in
+             let dist_b = Point3d.distance b1 b2 in
+             compare dist_a dist_b)
           all_pairs
       in
       let connected_junction_boxes =
@@ -199,16 +229,16 @@ module Eight = struct
         in
         List.fold_left
           (fun acc (box1, box2) ->
-            let circuit1 = List.find (Point3d.Set.mem box1) acc in
-            let circuit2 = List.find (Point3d.Set.mem box2) acc in
-            if circuit1 = circuit2
-            then acc
-            else (
-              let removed =
-                List.filter (fun set -> set <> circuit1 && set <> circuit2) acc
-              in
-              let unioned = Point3d.Set.union circuit1 circuit2 in
-              unioned :: removed))
+             let circuit1 = List.find (Point3d.Set.mem box1) acc in
+             let circuit2 = List.find (Point3d.Set.mem box2) acc in
+             if circuit1 = circuit2
+             then acc
+             else (
+               let removed =
+                 List.filter (fun set -> set <> circuit1 && set <> circuit2) acc
+               in
+               let unioned = Point3d.Set.union circuit1 circuit2 in
+               unioned :: removed))
           init_circuits
           first_n
       in
@@ -342,28 +372,28 @@ module Seven = struct
   let descend (beams, splits) line =
     List.fold_left
       (fun (acc, splits) (index, count) ->
-        if line.(index) != '^'
-        then (
-          let acc =
-            upsert_assoc
-              index
-              (function
-                | None -> count
-                | Some c -> count + c)
-              acc
-          in
-          acc, splits)
-        else (
-          let acc =
-            acc
-            |> upsert_assoc (index - 1) (function
-              | None -> count
-              | Some c -> count + c)
-            |> upsert_assoc (index + 1) (function
-              | None -> count
-              | Some c -> count + c)
-          in
-          acc, splits + 1))
+         if line.(index) != '^'
+         then (
+           let acc =
+             upsert_assoc
+               index
+               (function
+                 | None -> count
+                 | Some c -> count + c)
+               acc
+           in
+           acc, splits)
+         else (
+           let acc =
+             acc
+             |> upsert_assoc (index - 1) (function
+               | None -> count
+               | Some c -> count + c)
+             |> upsert_assoc (index + 1) (function
+               | None -> count
+               | Some c -> count + c)
+           in
+           acc, splits + 1))
       ([], splits)
       beams
   ;;
@@ -400,12 +430,14 @@ module Seven = struct
 end
 
 module Six = struct
-  let example = {|
+  let example =
+    {|
 123 328  51 64 
  45 64  387 23 
   6 98  215 314
 *   +   *   +
     |}
+  ;;
 
   type operation =
     | Mult
@@ -473,9 +505,9 @@ module Six = struct
       numbers
       |> Seq.fold_lefti
            (fun acc i column ->
-             let operation = operations.(i) in
-             let column_result = resolve (List.of_seq column) ~operation in
-             acc + column_result)
+              let operation = operations.(i) in
+              let column_result = resolve (List.of_seq column) ~operation in
+              acc + column_result)
            0
     in
     let example_result = go example in
@@ -491,9 +523,9 @@ module Six = struct
       |> List.to_seq
       |> Seq.fold_lefti
            (fun acc i column ->
-             let operation = operations.(i) in
-             let column_result = resolve column ~operation in
-             acc + column_result)
+              let operation = operations.(i) in
+              let column_result = resolve column ~operation in
+              acc + column_result)
            0
     in
     let example_result = go example in
@@ -504,7 +536,8 @@ module Six = struct
 end
 
 module Five = struct
-  let example = {|
+  let example =
+    {|
 3-5
 10-14
 16-20
@@ -517,6 +550,7 @@ module Five = struct
 17
 32
   |}
+  ;;
 
   let real = lazy (Utils.read_input 5)
 
@@ -563,8 +597,10 @@ module Five = struct
       let ranges, ingredients = parse input in
       List.fold_left
         (fun sum ingredient ->
-          let is_fresh = List.exists (fun range -> is_in_range range ingredient) ranges in
-          if is_fresh then sum + 1 else sum)
+           let is_fresh =
+             List.exists (fun range -> is_in_range range ingredient) ranges
+           in
+           if is_fresh then sum + 1 else sum)
         0
         ingredients
     in
@@ -579,13 +615,13 @@ module Five = struct
     let simplified_ranges =
       List.fold_left
         (fun acc range ->
-          let overlaps = ranges_overlap range in
-          let overlapping_ranges = List.filter overlaps acc in
-          let non_overlapping_ranges = List.filter (Fun.negate overlaps) acc in
-          let simplified_overlap =
-            List.fold_left combine_range range overlapping_ranges
-          in
-          simplified_overlap :: non_overlapping_ranges)
+           let overlaps = ranges_overlap range in
+           let overlapping_ranges = List.filter overlaps acc in
+           let non_overlapping_ranges = List.filter (Fun.negate overlaps) acc in
+           let simplified_overlap =
+             List.fold_left combine_range range overlapping_ranges
+           in
+           simplified_overlap :: non_overlapping_ranges)
         []
         ranges
     in
@@ -648,8 +684,8 @@ module Four = struct
     let bounds = Array.length grid.(0), Array.length grid in
     List.fold_left
       (fun sum (dx, dy) ->
-        let in_bounds = is_valid (x + dx, y + dy) bounds in
-        if in_bounds && grid.(x + dx).(y + dy) = '@' then sum + 1 else sum)
+         let in_bounds = is_valid (x + dx, y + dy) bounds in
+         if in_bounds && grid.(x + dx).(y + dy) = '@' then sum + 1 else sum)
       0
       directions
   ;;
@@ -664,9 +700,9 @@ module Four = struct
       in
       Seq.fold_left
         (fun sum (row_i, col_i) ->
-          let marked = paper_neighbors grid (row_i, col_i) in
-          let is_paper = grid.(row_i).(col_i) = '@' in
-          if is_paper && marked < 4 then sum + 1 else sum)
+           let marked = paper_neighbors grid (row_i, col_i) in
+           let is_paper = grid.(row_i).(col_i) = '@' in
+           if is_paper && marked < 4 then sum + 1 else sum)
         0
         indices
     in
@@ -690,9 +726,9 @@ module Four = struct
         let accessible =
           Seq.fold_left
             (fun acc (row_i, col_i) ->
-              let marked = paper_neighbors grid (row_i, col_i) in
-              let is_paper = grid.(row_i).(col_i) = '@' in
-              if is_paper && marked < 4 then (row_i, col_i) :: acc else acc)
+               let marked = paper_neighbors grid (row_i, col_i) in
+               let is_paper = grid.(row_i).(col_i) = '@' in
+               if is_paper && marked < 4 then (row_i, col_i) :: acc else acc)
             []
             indices
         in
@@ -711,12 +747,14 @@ module Four = struct
 end
 
 module Three = struct
-  let example = {|
+  let example =
+    {|
 987654321111111
 811111111111119
 234234234234278
 818181911112111
   |}
+  ;;
 
   let real = lazy (Utils.read_input 3)
   let parse input = input |> String.trim |> String.split_on_char '\n'
@@ -833,7 +871,8 @@ module Two = struct
 end
 
 module One = struct
-  let example = {|
+  let example =
+    {|
 L68
 L30
 R48
@@ -845,6 +884,7 @@ L99
 R14
 L82
   |}
+  ;;
 
   let real = lazy (Utils.read_input 1)
 
@@ -892,9 +932,9 @@ L82
       let _, sum_0 =
         List.fold_left
           (fun (dial, sum_0) rotation ->
-            let dial = rotate dial rotation in
-            let sum_0 = if dial = 0 then sum_0 + 1 else sum_0 in
-            dial, sum_0)
+             let dial = rotate dial rotation in
+             let sum_0 = if dial = 0 then sum_0 + 1 else sum_0 in
+             dial, sum_0)
           (50, 0)
           rotations
       in
@@ -912,8 +952,8 @@ L82
       let _, sum =
         List.fold_left
           (fun (dial, sum) rotation ->
-            let sum = sum + times_crosses_0 dial rotation in
-            rotate dial rotation, sum)
+             let sum = sum + times_crosses_0 dial rotation in
+             rotate dial rotation, sum)
           (50, 0)
           rotations
       in
@@ -926,4 +966,4 @@ L82
   ;;
 end
 
-let () = Nine.part1 ()
+let () = Nine.part2 ()
